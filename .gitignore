@@ -1,0 +1,15 @@
+# Disk images, test files, and TOS ROMs
+1GB*.img
+1GB.rar
+1GB.txt
+*.rom
+
+# Third-party and backup archives
+acsi2stm-stable.zip
+hdacsist-v*-backup*.zip
+HDACSIST.ZIP
+
+# Original reference sources & duplicate license file (LICENSE is already tracked)
+sdextjoy.s
+sdextjoyacc.s
+COPYING

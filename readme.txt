@@ -1,5 +1,5 @@
 ==============================================================================
-HDACSIST v1.2 - Atari ST ACSI Hard Disk & SD Card Driver (GNU GPLv3+)
+HDACSIST v1.3.1 - Atari ST ACSI Hard Disk & SD Card Driver (GNU GPLv3+)
 ==============================================================================
 Works on Atari ST, STe, Mega ST, Mega STe, and TT computers with ACSI2STM,
 UltraSatan, or other compatible ACSI DMA adapters.
@@ -8,13 +8,15 @@ UltraSatan, or other compatible ACSI DMA adapters.
 ------------------------------------------------------------------------------
   HDACSIST.PRG   The resident hard disk driver (hdacsist.s)
     Mounts FAT12 and FAT16 drives (C: through P:) using standard Atari TOS
-    and GEMDOS calls. It scans all ACSI IDs (0 to 7) so multi-slot adapters
-    like UltraSatan or ACSI2STM work out of the box, supports both PC MBR
-    partitions and unpartitioned cards, handles drives larger than 1 GB, and
-    safely bounces transfers from FastRAM or odd memory addresses. On older
-    Atari TOS 1.00 and 1.02 machines, it also fixes the "40-folder bug",
-    corrects free-space reporting, and gives slower SD cards extra time to
-    wake up at power-on.
+    and GEMDOS calls, and discovers FAT32 partitions (populating _drvbits
+    and AHDI 3.0+ PUN_INFO with physical Rwabs support) for use with
+    agranlund's FAT32.PRG (https://github.com/agranlund/tos-fat32). It scans
+    all ACSI IDs (0 to 7) so multi-slot adapters like UltraSatan or ACSI2STM
+    work out of the box, supports both PC MBR partitions and unpartitioned
+    cards, handles drives larger than 1 GB, and safely bounces transfers from
+    FastRAM or odd memory addresses. On older Atari TOS 1.00 and 1.02
+    machines, it also fixes the "40-folder bug", corrects free-space
+    reporting, and gives slower SD cards extra time to wake up at power-on.
 
   SDPART.PRG     SD card partitioner & FAT16 formatter (sdpart.s)
     Lets you set up partitions right on your Atari ST (40-column friendly):
@@ -107,7 +109,12 @@ UltraSatan, or other compatible ACSI DMA adapters.
 
 5. LIMITATIONS
 ------------------------------------------------------------------------------
-  - Filesystems: Supports FAT12 and FAT16 only (no FAT32, exFAT, or NTFS).
+  - Filesystems: Natively mounts FAT12 and FAT16. Also discovers FAT32
+    partitions (populates _drvbits + AHDI 3.0+ PUN_INFO and supports physical
+    Rwabs mode) for use with agranlund's FAT32.PRG:
+    https://github.com/agranlund/tos-fat32
+    Place FAT32.PRG after HDACSIST.PRG (last in \AUTO\), and keep C: FAT12 or
+    FAT16 if autobooting from SD without a floppy. (No exFAT or NTFS.)
   - Partition size on Atari TOS: Native Atari TOS works up to <= 510 MB per
     partition (keep <= 255 MB on 512 KB TOS 1.00/1.02 STs for signed 16-bit
     sector safety, and <= 255 MB on TOS 1.00 generally). Partitions from
@@ -152,7 +159,31 @@ UltraSatan, or other compatible ACSI DMA adapters.
   Licensed under the GNU General Public License v3.0 or later (GPLv3+).
   See the source headers or https://www.gnu.org/licenses/gpl-3.0.html.
 
-8. CHANGES IN v1.2
+8. CHANGES IN v1.3.1
+------------------------------------------------------------------------------
+  - HDACSIST.PRG & INSTALL.PRG (Stage-1): Restore DMA_CTRL ($FFFF8606) to
+    $0080 (FDC status register select) before unlocking FLOCK ($43E.w) at the
+    end of ACSI transfers so TOS floppy VBL polling always reads the WD1772
+    FDC status register rather than the ACSI bus.
+  - HDACSIST.PRG: Install a VBL queue watchdog (skipping slot 0 used by VDI)
+    that deselects Drive A/B via YM2149 PSG Port A after 2.5 seconds idle
+    with FLOCK unlocked, working around the TOS 1.00-1.62 flopvbl quirk where
+    the floppy LED/select line stays latched when booting without a disk or
+    after accessing an empty A: drive.
+
+9. CHANGES IN v1.3
+------------------------------------------------------------------------------
+  - HDACSIST.PRG: Add FAT32 partition discovery (sets _drvbits and AHDI 3.0+
+    PUN_INFO $516 with recsiz=512 stub) and AHDI physical Rwabs mode (rwflag
+    bit 3, dev=2+acsi_id, 16-bit/32-bit LBA) for compatibility with
+    agranlund's tos-fat32 (FAT32.PRG). Guard logical hdv_bpb/hdv_rw on FAT32
+    slots when FAT32.PRG is not loaded, and prefer a FAT12/FAT16 partition
+    for _bootdev in cold-boot mode.
+  - SDPART.PRG & INSTALL.PRG: Updated version strings to v1.3 for release
+    consistency.
+  - Documentation & Web: Updated to v1.3 with FAT32 / tos-fat32 setup notes.
+
+10. CHANGES IN v1.2
 ------------------------------------------------------------------------------
   - HDACSIST.PRG: Fix TOS 1.02 TRAP #1 jump vector patch (6-byte jmp abs.l
     instead of 4-byte .w under -devpac); add REQUEST SENSE ($03) + ACSI

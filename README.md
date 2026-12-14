@@ -5,7 +5,7 @@
 
 A free, cold-bootable ACSI hard disk driver, FAT16 partitioner, and boot installer for the Atari ST family. Designed to smooth over early Atari TOS quirks and let you move SD cards effortlessly between your Atari ST and a modern PC.
 
-> **Latest Release:** **v1.2** (`hdacsist-v1.2.zip` | `hdacsist.st` Floppy Image) — Licensed under **GPLv3**
+> **Latest Release:** **v1.3.1** (`hdacsist-v1.3.1.zip` | `hdacsist.st` Floppy Image) — Licensed under **GPLv3**
 
 ---
 
@@ -19,7 +19,7 @@ A free, cold-bootable ACSI hard disk driver, FAT16 partitioner, and boot install
 - [Screenshots](#screenshots)
 - [Current Limitations & Known Workarounds](#current-limitations--known-workarounds)
 - [Building from Source](#building-from-source)
-- [Downloads (v1.2)](#downloads-v12)
+- [Downloads (v1.3.1)](#downloads-v131)
 
 ---
 
@@ -42,12 +42,13 @@ Early ROMs like TOS 1.00 and 1.02 can be notoriously fussy with hard drives. HDA
 ### `HDACSIST.PRG` — Atari ST ACSI DMA Driver
 - Scans ACSI IDs `0–7` automatically across primary and DOS extended (`$05`/`$0F`) partitions.
 - Mounts up to **14 GEMDOS drives (`C:`–`P:`)** with support for cards over 1 GB.
-- Built-in fixes for the 40-folder bug, `Dfree`, TOS 1.02, and slow SD spin-up.
-- Retries ACSI transfers with `REQUEST SENSE`, exposes AHDI `PUN_INFO` (`$516`), and uses XBRA chains.
+- Discovers FAT32 partitions (`_drvbits` + AHDI 3.0+ `PUN_INFO` `$516` + physical `Rwabs`) for use with agranlund's `FAT32.PRG` (`tos-fat32`).
+- Built-in fixes for the 40-folder bug, `Dfree`, TOS 1.02, slow SD spin-up, and TOS 1.00–1.62 floppy select latch.
+- Retries ACSI transfers with `REQUEST SENSE`, restores FDC `$0080` before unlocking `FLOCK`, and uses XBRA chains (`HDAC`).
 - Uses safe 16-bit DMA register writes to avoid the early STe "Bad DMA" (`C025913-38`) write corruption bug.
 - Automatic DMA bounce buffer for Fast-RAM/Alt-RAM and odd addresses.
 
-### `SDPART.PRG` (v1.2) — FAT16 SD Card Partitioner
+### `SDPART.PRG` (v1.3) — FAT16 SD Card Partitioner
 - Press **`[A]`** to add a PC-compatible FAT16 partition (`8–2047 MB`, up to 14 drives).
 - Press **`[E]`** to format a card into `1–14` equal drives (pick the size first, then count).
 - Creates up to 3 primary partitions plus DOS extended (`$05`) drives automatically.
@@ -114,7 +115,7 @@ Sectors 128+    -> Up to 14 partitions (DOS MBR primary + extended $05/$0F, C:..
 ## Screenshots
 
 ### Core Driver & Utilities
-- **Cold Boot Banner:** `HDACSIST` v1.2 scanning targets and mounting FAT16 partitions at power-on.
+- **Cold Boot Banner:** `HDACSIST` v1.3.1 scanning targets and mounting FAT16 partitions at power-on.
 - **Atari GEM Desktop:** PC-readable FAT16 drives ready to browse on the Atari desktop.
 - **`SDPART.PRG`:** Partition and format an SD card with up to 14 FAT16 drives.
 - **`INSTALL.PRG`:** Install, update, or remove the Atari ST cold-boot loader.
@@ -129,7 +130,7 @@ Sectors 128+    -> Up to 14 partitions (DOS MBR primary + extended $05/$0F, C:..
 ## Current Limitations & Known Workarounds
 
 - **ACSI DMA Ports Only:** Designed for Atari ACSI DMA ports (ST, STe, Mega ST, Mega STe, TT). Does not drive internal IDE or Falcon/TT SCSI buses.
-- **Filesystem Limits:** Supports FAT12 and FAT16 filesystems (up to 2047 MB using 64 sectors/cluster).
+- **Filesystem Limits:** Supports FAT12 and FAT16 natively (up to 2047 MB using 64 sectors/cluster), plus FAT32 discovery with `FAT32.PRG` (`tos-fat32`, keep `C:` FAT12/FAT16 for autoboot). No exFAT or NTFS.
 - **Partition Editing:** `SDPART.PRG` adds or wipes partitions (up to 14 total) rather than resizing or deleting a single individual partition.
 - **ACSI2STM Hot-Swap Limitation:** Removing and reinserting an SD card while an ACSI2STM adapter is powered on can cause an *"ACSI target did not respond"* error on Mount.
   - **Workaround:** Unmount in `HDACSIST.ACC`, swap the SD card, power-toggle the ACSI2STM unit, and then click **Mount** (no Atari reboot needed).
@@ -149,19 +150,19 @@ vasmm68k_mot -nosym -devpac -Ftos -o HDACSIST.ACC hdacsistacc.s
 
 ---
 
-## Downloads (v1.2)
+## Downloads (v1.3.1)
 
 ### Core Distribution & Binaries
 
 | File | Size | Description |
 | :--- | :--- | :--- |
-| **`hdacsist-v1.2.zip`** | 92,612 B | Everything in one archive: Atari ST binaries (including `HDACSIST.ACC`), 68000 source code, floppy image, README, and GPLv3 license. |
+| **`hdacsist-v1.3.1.zip`** | 96,651 B | Everything in one archive: Atari ST binaries (including `HDACSIST.ACC`), 68000 source code, floppy image, README, and GPLv3 license. |
 | **`hdacsist.st`** | 737,280 B | Ready-to-use 720 KB Atari ST floppy disk image for real hardware, Gotek drives, or Hatari. |
-| **`HDACSIST.PRG`** | 5,422 B | The Atari ST ACSI DMA driver itself (for installing to Sector 0 or running from `AUTO`). |
-| **`SDPART.PRG`** | 6,440 B | Atari ST partitioner (v1.2) supporting up to 14 PC-compatible FAT16 partitions (primary + DOS extended). |
-| **`INSTALL.PRG`** | 3,479 B | Boot-sector tool to install, update, or remove the Atari ST cold-boot loader. |
+| **`HDACSIST.PRG`** | 5,976 B | The Atari ST ACSI DMA driver itself (for installing to Sector 0 or running from `AUTO`). |
+| **`SDPART.PRG`** | 6,440 B | Atari ST partitioner (v1.3) supporting up to 14 PC-compatible FAT16 partitions (primary + DOS extended). |
+| **`INSTALL.PRG`** | 3,483 B | Boot-sector tool to install, update, or remove the Atari ST cold-boot loader. |
 | **`HDACSIST.ACC`** | 1,545 B | GEM Desk Accessory (**HDACSIST Mount**) to unmount and remount SD cards cleanly. |
-| **`README.TXT`** | 9,982 B | Complete plain-text setup guide, Atari TOS notes, and changelog. |
+| **`README.TXT`** | 11,923 B | Complete plain-text setup guide, Atari TOS notes, and changelog. |
 
 ### Optional Add-on: ST Mounter (Separate Download)
 

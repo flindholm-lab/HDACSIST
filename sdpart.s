@@ -1,5 +1,5 @@
 ;
-; SDPART.PRG v1.2 - SD Card Partitioner & FAT16 Formatter for Atari ST / HDACSIST
+; SDPART.PRG v1.3.1 - SD Card Partitioner & FAT16 Formatter for Atari ST / HDACSIST
 ; 40-column layout (ST low resolution).
 ;
 ;  [A] Add a partition: enter its size in MB; placed directly after the last
@@ -1752,7 +1752,7 @@ ExitApp:
 ; All lines are kept under 40 characters for ST low resolution.
 MsgHeader:
 	dc.b	$1B,"E",$1B,"p"
-	dc.b	" HDACSIST SD Partitioner / FAT16 v1.2 "
+	dc.b	" HDACSIST SD Partitioner/FAT16 v1.3.1 "
 	dc.b	$1B,"q",$0D,$0A,$0D,$0A,0
 
 MsgTargetID:	dc.b	"Target ID: ",0

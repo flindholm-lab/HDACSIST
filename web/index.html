@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HDACSIST v1.3.1 — Free Atari ST ACSI Hard Disk &amp; SD Driver</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">HDACSIST <span class="brand-ver">v1.3.1</span></a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="#overview">Overview</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#setup">Setup</a>
+        <a href="#downloads">Downloads</a>
+      </nav>
+      <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false">Dark mode</button>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+    <section class="hero">
+      <div class="meta">Atari ST &middot; STe &middot; Mega ST &middot; Mega STe &middot; TT &middot; Free &amp; Open Source (GPLv3+)</div>
+      <h1>Free Atari ST ACSI Hard Disk &amp; SD Driver</h1>
+      <p class="lead">
+        A free, cold-bootable ACSI hard disk driver, FAT16 partitioner, and boot installer for the Atari ST family.
+        Designed to smooth over early Atari TOS quirks and let you move SD cards effortlessly between your Atari ST and a modern PC, including optional FAT32 support via <a href="https://github.com/agranlund/tos-fat32" target="_blank" rel="noopener">tos-fat32</a>.
+      </p>
+      <div class="actions">
+        <a href="downloads/hdacsist-v1.3.1.zip" class="btn primary" download>Download v1.3.1 (.zip)</a>
+        <a href="downloads/hdacsist.st" class="btn" download>Floppy Image (.st)</a>
+        <a href="#downloads" class="btn">All Files</a>
+      </div>
+    </section>
+
+    <section id="why">
+      <h2>Why Use HDACSIST on Your Atari ST?</h2>
+      <div class="grid-2">
+        <article class="card">
+          <h3>Read Your Atari ST SD Card on Any PC</h3>
+          <p>
+            HDACSIST uses standard PC DOS MBR partition tables (primary and extended <code>$05</code>/<code>$0F</code>) and
+            plain FAT16 partitions&mdash;plus FAT32 partitions when paired with <code>FAT32.PRG</code> (<a href="https://github.com/agranlund/tos-fat32" target="_blank" rel="noopener">tos-fat32</a>).
+            Pull the SD card out of your Atari adapter, plug it into a Windows, Mac, or Linux PC to
+            drop games and demos on it, and pop it straight back into your ST&mdash;no special tools or proprietary disk
+            formats required.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>Fixes Early Atari TOS &amp; STe Bad DMA Headaches</h3>
+          <p>
+            Early ROMs like TOS 1.00 and 1.02 can be notoriously fussy with hard drives. HDACSIST automatically expands
+            the folder pool by 200 blocks, fixes the free-space reporting bug (<code>Dfree</code>) and TOS 1.02
+            <code>TRAP&nbsp;#1</code> handling, waits up to 400 ms for slower SD adapters on power-on, and prevents the
+            Atari STe &ldquo;Bad DMA&rdquo; write corruption issue in software by using separate <code>move.w</code>
+            register writes instead of <code>move.l</code>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="overview">
+      <h2>What&rsquo;s Included</h2>
+      <div class="grid-2">
+        <article class="card">
+          <h3>HDACSIST.PRG <span class="card-sub">v1.3.1</span></h3>
+          <div class="card-sub">Atari ST ACSI DMA Driver</div>
+          <ul class="clean">
+            <li>Scans ACSI IDs 0&ndash;7 automatically across primary and DOS extended (<code>$05</code>/<code>$0F</code>) partitions</li>
+            <li>Mounts up to 14 GEMDOS drives (<code>C:</code>&ndash;<code>P:</code>) with support for cards over 1 GB</li>
+            <li>Discovers FAT32 partitions and provides AHDI 3.0+ <code>PUN_INFO</code> &amp; physical <code>Rwabs</code> for <code>FAT32.PRG</code> (<a href="https://github.com/agranlund/tos-fat32" target="_blank" rel="noopener">tos-fat32</a>)</li>
+            <li>Built-in fixes for the 40-folder bug, <code>Dfree</code>, TOS 1.02, and slow SD spin-up</li>
+            <li>Retries ACSI transfers with <code>REQUEST SENSE</code>, exposes AHDI <code>PUN_INFO</code> (<code>$516</code>), and uses <code>XBRA</code> chains</li>
+            <li>Uses safe 16-bit DMA register writes to avoid the early STe &ldquo;Bad DMA&rdquo; (<code>C025913-38</code>) write corruption bug</li>
+            <li>Automatic DMA bounce buffer for Fast-RAM/Alt-RAM and odd addresses</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>SDPART.PRG <span class="card-sub">v1.3.1</span></h3>
+          <div class="card-sub">FAT16 SD Card Partitioner</div>
+          <ul class="clean">
+            <li>Press <code>[A]</code> to add a PC-compatible FAT16 partition (8&ndash;2047 MB, up to 14 drives)</li>
+            <li>Press <code>[E]</code> to format a card into 1&ndash;14 equal drives (pick the size first, then count)</li>
+            <li>Creates up to 3 primary partitions plus DOS extended (<code>$05</code>) drives automatically</li>
+            <li>Press <code>[D]</code> to wipe the partition table or <code>[T]</code> to switch ACSI ID (0&ndash;7)</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>INSTALL.PRG <span class="card-sub">v1.3.1</span></h3>
+          <div class="card-sub">Cold-Boot Installer &amp; Hotkeys</div>
+          <ul class="clean">
+            <li>Press <code>[I]</code> so your Atari ST boots straight from the SD card without a floppy</li>
+            <li>Press <code>[U]</code> to remove the boot loader anytime without touching your files</li>
+            <li>Hold <code>[Alternate]</code> at startup to skip the driver completely and boot from floppy</li>
+            <li>Hold <code>[Control]</code> at startup to keep <code>C:</code>&ndash;<code>P:</code> mounted while booting from <code>A:</code> / Gotek</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>HDACSIST.ACC</h3>
+          <div class="card-sub">GEM Desk Accessory (Mount / Unmount)</div>
+          <ul class="clean">
+            <li>Adds <strong>HDACSIST Mount</strong> right under your Atari&rsquo;s Desk menu</li>
+            <li>Unmount cleanly before pulling out an SD card, or remount after swapping cards</li>
+            <li>Avoids rebooting just to refresh drives <code>C:</code>&ndash;<code>P:</code> on Desktop</li>
+          </ul>
+        </article>
+      </div>
+
+      <article class="card" style="margin-top: 16px; border-style: dashed;">
+        <div class="card-sub" style="margin-bottom: 4px;">Optional Companion Utility &middot; Separate Download (Not Part of the Driver)</div>
+        <h3>ST Mounter (<code>STMOUNT.ACC</code> / <code>STMOUNT.PRG</code>)</h3>
+        <p style="margin-bottom: 10px;">
+          An optional floppy-image accessory that pairs nicely with a hard drive: once you copy <code>.ST</code> or
+          compressed <code>.MSA</code> floppy images onto your SD card from a PC, <strong>ST Mounter</strong> lets you
+          load them into RAM as virtual Drive <code>A:</code> or <code>B:</code> right from the Atari GEM Desktop&mdash;no
+          real floppies or Gotek needed.
+        </p>
+        <ul class="clean">
+          <li>Works with raw <code>.ST</code> images (360K&ndash;1.44M) and <code>.MSA</code> archives (fast in-RAM decompression and save-back)</li>
+          <li>Run up to two virtual floppy drives (<code>A:</code> and <code>B:</code>) side by side, or use <strong>Boot</strong> to launch boot-sector games and demos straight from the image</li>
+          <li>Drop <code>STMOUNT.ACC</code> in <code>C:\</code> to open it from the Desk menu, or launch <code>STMOUNT.PRG</code> directly when needed</li>
+        </ul>
+      </article>
+    </section>
+
+    <section id="screenshots">
+      <h2>Screenshots</h2>
+      <div class="shots-grid">
+        <article class="shot">
+          <button
+            type="button"
+            class="shot-btn"
+            data-src="screenshots/boot.png"
+            data-title="Cold Boot Banner"
+            data-caption="HDACSIST v1.3.1 scanning ACSI targets and mounting drives as the Atari ST starts up."
+          >
+            <img src="screenshots/boot.png" alt="HDACSIST v1.3.1 cold boot banner on Atari ST">
+          </button>
+          <div class="shot-meta">
+            <div class="shot-title">Cold Boot Banner</div>
+            <p class="shot-desc">HDACSIST v1.3.1 scanning targets and mounting FAT16 partitions at power-on.</p>
+          </div>
+        </article>
+
+        <article class="shot">
+          <button
+            type="button"
+            class="shot-btn"
+            data-src="screenshots/desktop.png"
+            data-title="Atari GEM Desktop Drives"
+            data-caption="Mounted SD card partitions showing up as regular drives on the Atari ST desktop."
+          >
+            <img src="screenshots/desktop.png" alt="Atari ST GEM Desktop showing mounted ACSI drives">
+          </button>
+          <div class="shot-meta">
+            <div class="shot-title">Atari GEM Desktop</div>
+            <p class="shot-desc">PC-readable FAT16 drives ready to browse on the Atari desktop.</p>
+          </div>
+        </article>
+
+        <article class="shot">
+          <button
+            type="button"
+            class="shot-btn"
+            data-src="screenshots/sdpart.png"
+            data-title="SDPART.PRG v1.3.1"
+            data-caption="Set up up to 14 standard FAT16 partitions (primary + extended) readable on both Atari ST and PC."
+          >
+            <img src="screenshots/sdpart.png" alt="SDPART.PRG v1.3.1 partitioner screen">
+          </button>
+          <div class="shot-meta">
+            <div class="shot-title">SDPART.PRG</div>
+            <p class="shot-desc">Partition and format an SD card with up to 14 FAT16 drives.</p>
+          </div>
+        </article>
+
+        <article class="shot">
+          <button
+            type="button"
+            class="shot-btn"
+            data-src="screenshots/install.png"
+            data-title="INSTALL.PRG v1.3.1"
+            data-caption="Install, update, or remove the cold-boot loader so your Atari ST starts straight from the SD card."
+          >
+            <img src="screenshots/install.png" alt="INSTALL.PRG v1.3.1 boot installer screen">
+          </button>
+          <div class="shot-meta">
+            <div class="shot-title">INSTALL.PRG</div>
+            <p class="shot-desc">Install, update, or remove the Atari ST cold-boot loader.</p>
+          </div>
+        </article>
+
+        <article class="shot">
+          <button
+            type="button"
+            class="shot-btn"
+            data-src="screenshots/acc.png"
+            data-title="HDACSIST.ACC"
+            data-caption="The HDACSIST Mount desk accessory letting you mount or unmount drives without rebooting."
+          >
+            <img src="screenshots/acc.png" alt="HDACSIST.ACC GEM Desk Accessory dialog">
+          </button>
+          <div class="shot-meta">
+            <div class="shot-title">HDACSIST.ACC</div>
+            <p class="shot-desc">Mount or unmount SD card drives straight from the Desk menu.</p>
+          </div>
+        </article>
+      </div>
+
+      <h3 style="margin-top: 28px; margin-bottom: 12px; color: var(--muted); font-weight: 500;">Optional Add-on: ST Mounter</h3>
+      <div class="shots-grid">
+        <article class="shot">
+          <button
+            type="button"
+            class="shot-btn"
+            data-src="screenshots/stmounter.png"
+            data-title="ST Mounter — Drive Status"
+            data-caption="Compact GEM dialog showing Drives A: and B:, designed to fit comfortably in ST-LOW, ST-MED, and ST-HIGH."
+          >
+            <img src="screenshots/stmounter.png" alt="ST Mounter main Desk Accessory dialog on Atari ST">
+          </button>
+          <div class="shot-meta">
+            <div class="shot-title">ST Mounter Dialog</div>
+            <p class="shot-desc">Pick Drive A: or B: to load, swap, save, or eject floppy images.</p>
+          </div>
+        </article>
+
+        <article class="shot">
+          <button
+            type="button"
+            class="shot-btn"
+            data-src="screenshots/stmounter-mount.png"
+            data-title="ST Mounter — .MSA Mounted &amp; Ready"
+            data-caption="ATOMIC03.MSA loaded into RAM as Drive A:, ready to browse on the desktop or boot directly."
+          >
+            <img src="screenshots/stmounter-mount.png" alt="ST Mounter confirming ATOMIC03.MSA mounted on Drive A:">
+          </button>
+          <div class="shot-meta">
+            <div class="shot-title">Mount &amp; Boot .ST / .MSA Images</div>
+            <p class="shot-desc">Return to Desktop or click Boot to start games and demos right from the image.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="setup">
+      <h2>Getting Started</h2>
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">1</span>
+          <h3>Boot from Floppy</h3>
+          <p>Write <code>hdacsist.st</code> to a floppy or Gotek, or copy <code>HDACSIST.PRG</code>, <code>SDPART.PRG</code>, <code>INSTALL.PRG</code>, and <code>HDACSIST.ACC</code> to disk.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">2</span>
+          <h3>Partition the SD Card</h3>
+          <p>Run <code>SDPART.PRG</code>, press <code>[T]</code> to select your ACSI device, and use <code>[A]</code> or <code>[E]</code> to create up to 14 FAT16 partitions (<code>C:</code>&ndash;<code>P:</code>).</p>
+        </div>
+        <div class="step">
+          <span class="step-num">3</span>
+          <h3>Make It Bootable</h3>
+          <p>Run <code>INSTALL.PRG</code> from the same folder as <code>HDACSIST.PRG</code>, check the target ID, and press <code>[I]</code>.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">4</span>
+          <h3>Boot Without a Floppy</h3>
+          <p>Eject the floppy and power-cycle your Atari ST. Hold <code>[Alternate]</code> for pure floppy boot, or <code>[Control]</code> to boot <code>A:</code> with drives <code>C:</code>&ndash;<code>P:</code> active.</p>
+        </div>
+      </div>
+
+      <pre>How Cold Boot Works on the SD Card:
+Sector 0        -&gt; Stage-1 DMA boot loader (loaded automatically by Atari TOS)
+Sectors 1..N    -&gt; Stage-2 HDACSIST.PRG (stored safely before Partition 1)
+Sectors 128+    -&gt; Up to 14 partitions (DOS MBR primary + extended $05/$0F, C:..P:)</pre>
+    </section>
+
+    <section id="compatibility">
+      <h2>Atari TOS &amp; Hardware Support</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Atari OS / ROM</th>
+              <th>Native Partition Size</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Atari TOS 1.00 / 1.02</td>
+              <td>Up to 255 MB <small>(512 KB)</small><br>Up to 510 MB <small>(1 MB+ TOS 1.02)</small></td>
+              <td>Uses 8 KB cache buffers on 512 KB STs (keeping sectors &le; 32,760 signed-safe) and 16 KB buffers on 1 MB+ machines; keep &le; 255 MB on TOS 1.00 for safest compatibility. Automatically adds +200 folder-pool blocks, fixes <code>Dfree</code> space reporting and TOS 1.02 <code>TRAP&nbsp;#1</code> handling, and waits up to 400 ms for slow adapters.</td>
+            </tr>
+            <tr>
+              <td>Atari TOS 1.04 / 1.06 / 1.62</td>
+              <td>Up to 510 MB</td>
+              <td>TOS 1.04+ handles unsigned 16-bit sectors, so up to 510 MB works on both 512 KB (8 KB buffers) and 1 MB+ (16 KB buffers) machines; &le; 255 MB on 512 KB keeps sectors signed-safe for old tools. Partitions from 511 MB to ~1 GB need <code>BIGDOS.PRG</code> + 1 MB+ RAM. On STe models (TOS 1.06 / 1.62), spaced 16-bit DMA writes avoid the &ldquo;Bad DMA&rdquo; (<code>C025913-38</code>) write bug.</td>
+            </tr>
+            <tr>
+              <td>Atari TOS 2.05 / 2.06 / 3.06</td>
+              <td>Up to 510 MB</td>
+              <td>Partitions from 511 MB to ~1 GB need <code>BIGDOS.PRG</code> + 1 MB+ RAM. Works with STe, Mega STe, and TT ACSI DMA ports.</td>
+            </tr>
+            <tr>
+              <td>EmuTOS</td>
+              <td>Up to 2047 MB</td>
+              <td>Handles full 2047 MB FAT16 partitions natively using 512-byte sectors without extra extensions.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="details">
+      <h2>Good to Know &amp; Building from Source</h2>
+      <div class="grid-2">
+        <article class="card">
+          <h3>Current Limitations &amp; Known Workarounds</h3>
+          <ul class="clean">
+            <li>For Atari ACSI DMA ports only (ST, STe, Mega ST, Mega STe, TT) &mdash; does not drive internal IDE or Falcon/TT SCSI buses</li>
+            <li>Natively supports FAT12 and FAT16 (up to 2047 MB on 64 sectors/cluster); supports FAT32 partitions when paired with <code>FAT32.PRG</code> from <a href="https://github.com/agranlund/tos-fat32" target="_blank" rel="noopener">agranlund/tos-fat32</a> (place <code>FAT32.PRG</code> after <code>HDACSIST.PRG</code>, last in <code>\AUTO\</code>, and keep <code>C:</code> FAT12/FAT16 if autobooting from SD)</li>
+            <li><code>SDPART.PRG</code> adds or wipes partitions (up to 14 total) rather than resizing or deleting a single partition</li>
+            <li><strong>ACSI2STM SD swap limitation:</strong> Removing and reinserting an SD card while <code>ACSI2STM</code> is powered can cause <em>&ldquo;ACSI target did not respond&rdquo;</em> on Mount</li>
+            <li><strong>Workaround:</strong> Unmount in <code>HDACSIST.ACC</code>, swap the card, <strong>power-toggle the ACSI2STM unit</strong>, then click <strong>Mount</strong> (no Atari reboot needed)</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Building from Source</h3>
+          <pre>vasmm68k_mot -nosym -devpac -Ftos -o HDACSIST.PRG hdacsist.s
+vasmm68k_mot -nosym -devpac -Ftos -o SDPART.PRG   sdpart.s
+vasmm68k_mot -nosym -devpac -Ftos -o INSTALL.PRG  install.s
+vasmm68k_mot -nosym -devpac -Ftos -o HDACSIST.ACC hdacsistacc.s</pre>
+        </article>
+      </div>
+    </section>
+
+    <section id="downloads">
+      <h2>Downloads (v1.3.1)</h2>
+      <div class="dl-list">
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>hdacsist-v1.3.1.zip</strong>
+            <div class="dl-desc">Everything in one archive: Atari ST binaries (including <code>HDACSIST.ACC</code>), 68000 source code, floppy image, README, and GPLv3 license.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">96,651 B</span>
+            <a href="downloads/hdacsist-v1.3.1.zip" class="btn primary" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>hdacsist.st</strong>
+            <div class="dl-desc">Ready-to-use 720 KB Atari ST floppy disk image for real hardware, Gotek drives, or Hatari.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">737,280 B</span>
+            <a href="downloads/hdacsist.st" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>HDACSIST.PRG</strong>
+            <div class="dl-desc">The Atari ST ACSI DMA driver itself (v1.3.1, for installing to Sector 0 or running from <code>AUTO</code>).</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">5,976 B</span>
+            <a href="downloads/HDACSIST.PRG" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>SDPART.PRG</strong>
+            <div class="dl-desc">Atari ST partitioner (v1.3.1) supporting up to 14 PC-compatible FAT16 partitions (primary + DOS extended).</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">6,440 B</span>
+            <a href="downloads/SDPART.PRG" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>INSTALL.PRG</strong>
+            <div class="dl-desc">Boot-sector tool (v1.3.1) to install, update, or remove the Atari ST cold-boot loader.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">3,483 B</span>
+            <a href="downloads/INSTALL.PRG" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>HDACSIST.ACC</strong>
+            <div class="dl-desc">GEM Desk Accessory (<em>HDACSIST Mount</em>) to unmount and remount SD cards cleanly.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">1,545 B</span>
+            <a href="downloads/HDACSIST.ACC" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>stmount.zip</strong>
+            <div class="dl-desc">Optional add-on (separate from HDACSIST): <strong>ST Mounter</strong> archive with <code>STMOUNT.ACC</code>, <code>STMOUNT.PRG</code>, source code, tests, and README.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">36,786 B</span>
+            <a href="downloads/stmount.zip" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>STMOUNT.ACC</strong>
+            <div class="dl-desc">Optional ST Mounter desk accessory &mdash; copy to <code>C:\</code> to mount <code>.ST</code> and <code>.MSA</code> floppy images in RAM.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">16,197 B</span>
+            <a href="downloads/STMOUNT.ACC" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>STMOUNT.PRG</strong>
+            <div class="dl-desc">Standalone GEM program version of ST Mounter.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">16,197 B</span>
+            <a href="downloads/STMOUNT.PRG" class="btn" download>Download</a>
+          </div>
+        </div>
+
+        <div class="dl-row">
+          <div class="dl-info">
+            <strong>README.TXT</strong>
+            <div class="dl-desc">Complete setup guide, Atari TOS notes, and changelog.</div>
+          </div>
+          <div class="dl-right">
+            <span class="dl-size">11,923 B</span>
+            <a href="downloads/README.TXT" class="btn" download>Download</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>
+        <div>HDACSIST v1.3.1 &middot; GNU GPLv3+</div>
+        <small style="color: var(--muted); display: block; margin-top: 2px;">Base hard disk driver &amp; mount accessory (<code>HDACSIST.PRG</code> / <code>HDACSIST.ACC</code>) based on <code>sdextjoy</code> &copy; 2020 Orion_ &middot; Modified &copy; 2026 Ninjabuffy. <code>SDPART.PRG</code>, <code>INSTALL.PRG</code>, and ST Mounter written by Ninjabuffy (&copy; 2026).</small>
+      </div>
+      <a href="downloads/README.TXT">README.TXT</a>
+    </footer>
+  </main>
+
+  <div class="modal-backdrop" id="shot-modal" role="dialog" aria-modal="true" aria-labelledby="shot-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <span id="shot-modal-title">Screenshot</span>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <img id="shot-modal-img" src="" alt="">
+        <p class="modal-caption" id="shot-modal-caption"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="gem.js"></script>
+</body>
+</html>

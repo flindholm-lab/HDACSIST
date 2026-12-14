@@ -1,5 +1,5 @@
 ;
-; INSTALL.PRG v1.2 - Hard Drive Boot Installer for HDACSIST.PRG (Atari ST)
+; INSTALL.PRG v1.3.1 - Hard Drive Boot Installer for HDACSIST.PRG (Atari ST)
 ; 40-column layout (ST low resolution).
 ;
 ; Installs HDACSIST.PRG into reserved sectors 1..N (between MBR at sector 0
@@ -733,6 +733,7 @@ stage1_boot:
 	dbra	d3,.s1_retry
 	bra.s	.s1_read_err
 .s1_read_ok:
+	move.w	#$0080,(a3)		; restore FDC mode before unlocking FLOCK
 	clr.w	$43E.w			; unlock FLOCK
 
 	; Validate TOS PRG magic ($601A)
@@ -943,7 +944,7 @@ StrPath4:	dc.b	"A:\AUTO\HDACSIST.PRG",0
 ; All lines strictly under 40 characters for ST low resolution.
 MsgHeader:
 	dc.b	$1B,"E",$1B,"p"
-	dc.b	" HDACSIST Hard Drive Installer v1.2   "
+	dc.b	" HDACSIST Hard Drive Installer v1.3.1 "
 	dc.b	$1B,"q",$0D,$0A,$0D,$0A,0
 
 MsgTargetID:	dc.b	"Target ID: ",0

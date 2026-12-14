@@ -1,10 +1,12 @@
 ;
-; HDACSIST v1.2 - ACSI SD/Hard Disk driver for Atari ST/STe/Mega ST/Mega STe/TT (ACSI DMA bus)
+; HDACSIST v1.3.1 - ACSI SD/Hard Disk driver for Atari ST/STe/Mega ST/Mega STe/TT (ACSI DMA bus)
 ;
 ; Key Features:
 ;  - Standard Atari TOS / GEMDOS compatible hard disk driver (_drvbits C:..P:,
 ;    hdv_bpb, hdv_rw, hdv_mediach, and automatic _bufl BCB expansion; auto-detects
 ;    EmuTOS vs Atari TOS and scales logical sector sizes for large FAT16 volumes)
+;  - FAT32 partition discovery (_drvbits + AHDI 3.0+ PUN_INFO $516) and AHDI
+;    physical Rwabs (rwflag bit 3) support for agranlund's tos-fat32 (FAT32.PRG)
 ;  - Built-in Atari TOS 1.00 / 1.02 stability fixes: expands the 64-byte GEMDOS
 ;    folder/OFD pool (+200 blocks for 40-folder bug), masks bogus Dfree ($36)
 ;    sign-extension on TRAP #1, and retries cold-boot TEST UNIT READY up to 400 ms
@@ -44,7 +46,13 @@
 
 ; Atari ST ACSI / DMA / MFP hardware registers & TOS system variables
 FLOCK				equ	$43E		; Floppy VBL lock (word)
+NVBLS				equ	$454		; Number of VBL queue slots (word)
+VBLQUEUE			equ	$456		; Pointer to VBL handler table (long)
 HZ_200				equ	$4BA		; 200 Hz system tick counter (long)
+
+PSG_REG_SEL			equ	$FFFF8800	; YM2149 register select / read
+PSG_REG_WR			equ	$FFFF8802	; YM2149 data write
+FLOPPY_DESEL_TICKS		equ	500		; 2.5 s (200 Hz) idle select timeout
 
 DMA_DATA			equ	$FFFF8604	; DMA Data / Sector Count
 DMA_CTRL			equ	$FFFF8606	; DMA Mode / Status
@@ -81,6 +89,7 @@ bpb_sectorsPerFat16_w		equ	22
 bpb_sectorsPerTrtack_w		equ	24
 bpb_headCount_w			equ	26
 bpb_totalSectors32_l		equ	32
+bpb_sectorsPerFat32_l		equ	36
 bpb_size			equ	9
 bpb_size_b			equ	(bpb_size*2)
 
@@ -226,9 +235,22 @@ boot_entry:
 	bsr.s	InitDriverCommon
 	tst.l	d0
 	beq.s	.boot_done
-	move.w	sd_drive,d0
-	bmi.s	.boot_done
 
+	; Prefer first mounted FAT12/FAT16 drive for _bootdev (TOS cannot boot from FAT32)
+	lea	sd_drive,a0
+	lea	part_is_fat32,a1
+	moveq	#MAX_MOUNTED_PARTS-1,d1
+.find_boot_drv:
+	move.w	(a0)+,d0
+	bmi.s	.next_boot_drv
+	tst.b	(a1)
+	beq.s	.found_boot_drv
+.next_boot_drv:
+	addq.l	#1,a1
+	dbra	d1,.find_boot_drv
+	bra.s	.boot_done
+
+.found_boot_drv:
 	; Hold Control to keep C:..P: mounted while leaving _bootdev on A: (floppy/Gotek)
 	move.w	d0,d6
 	move.w	#-1,-(a7)
@@ -293,6 +315,9 @@ InitDriverCommon:
 	move.b	#1,boot_verbose
 	bsr	SD_Mount
 	clr.b	boot_verbose
+
+	; Ensure floppy drive select does not stay latched after boot on TOS < 2.06
+	bsr	InstallFloppyDeselectVbl
 	rts
 
 ;----------------------------------------
@@ -458,6 +483,7 @@ SD_Unmount:
 	addq.l	#2,a0
 	dbra	d2,.unloop
 	move.l	d0,$4C2.w
+	clr.b	acsi_owned_mask
 	bsr	UpdatePunInfo
 	movem.l	(a7)+,d1-d2/a0-a2
 	moveq	#0,d0
@@ -480,9 +506,11 @@ SD_Mount:
 	move.b	#-1,mount_boot_id
 
 	lea	sd_good_partition,a0
+	lea	part_is_fat32,a1
 	moveq	#MAX_MOUNTED_PARTS-1,d0
 .clr_gp:
 	clr.b	(a0)+
+	clr.b	(a1)+
 	dbra	d0,.clr_gp
 
 	moveq	#0,d6			; d6.w = total mounted partition slots
@@ -551,6 +579,7 @@ SD_Mount:
 	bne	.scan_ret
 
 	move.b	#1,mount_saw_ready
+	bset	d4,acsi_owned_mask
 	move.b	#3,sd_type
 	tst.b	mount_first_tgt
 	bpl.s	.first_saved
@@ -789,6 +818,7 @@ SD_Mount:
 	bsr	PrintMsg
 .silent_fail:
 	clr.b	sd_type
+	clr.b	acsi_owned_mask
 	moveq	#0,d0
 	movem.l	(a7)+,d1-d7/a0-a6
 	rts
@@ -875,7 +905,7 @@ CheckBPB:
 	moveq	#0,d3
 	move.b	bpb_sectorsPerCluster_b(a1),d3	; d3 = clsiz_phys
 	beq	.BPBfail
-	cmpi.w	#64,d3			; clsizb <= 32768 (fits 16-bit BPB.clsizb)
+	cmpi.w	#128,d3			; FAT32 allows up to 128 sectors/cluster
 	bhi	.BPBfail
 	move.w	d3,d1
 	subq.w	#1,d1
@@ -889,28 +919,37 @@ CheckBPB:
 	bhi	.BPBfail
 	movea.w	d0,a5			; a5 = fat_count
 
-	moveq	#0,d0
-	lea	bpb_rootDirEntryCount_w(a1),a0
-	bsr	LE_2_BE_W
-	tst.w	d0
-	beq	.BPBfail
-	lsl.l	#5,d0
-	addi.l	#511,d0
-	moveq	#9,d1
-	lsr.l	d1,d0
-	move.w	d0,d5			; d5 = rdlen_phys
-
-	lea	bpb_sectorsPerFat16_w(a1),a0
-	bsr	LE_2_BE_W
-	tst.w	d0
-	beq	.BPBfail
-	move.w	d0,d6			; d6 = fsiz_phys
-
 	lea	bpb_reservedSectorCount_w(a1),a0
 	bsr	LE_2_BE_W
 	tst.w	d0
 	beq	.BPBfail
 	move.w	d0,d7			; d7 = resvd_phys
+
+	lea	bpb_rootDirEntryCount_w(a1),a0
+	bsr	LE_2_BE_W
+	move.w	d0,d5
+	lea	bpb_sectorsPerFat16_w(a1),a0
+	bsr	LE_2_BE_W
+	move.w	d0,d6
+
+	tst.w	d5
+	bne.s	.not_fat32_hdr
+	tst.w	d6
+	beq	.checkFAT32		; rootDirEnt==0 && fatsz16==0 -> FAT32 candidate
+	bra	.BPBfail
+.not_fat32_hdr:
+	tst.w	d6
+	beq	.BPBfail
+	cmpi.w	#64,d3			; FAT12/16: clsizb <= 32768 (fits 16-bit BPB.clsizb)
+	bhi	.BPBfail
+
+	moveq	#0,d0
+	move.w	d5,d0
+	lsl.l	#5,d0
+	addi.l	#511,d0
+	moveq	#9,d1
+	lsr.l	d1,d0
+	move.w	d0,d5			; d5 = rdlen_phys
 
 	moveq	#0,d0
 	lea	bpb_totalSectors16_w(a1),a0
@@ -945,10 +984,61 @@ CheckBPB:
 	move.l	(a7)+,d3
 
 	cmpi.l	#MAX_FAT16_CLUSTERS,d0
-	ble.s	.checkFAT16
+	ble.w	.checkFAT16
+
+	lea	MsgNotF16,a0
+	bra	.fail
+
+.checkFAT32:
+	lea	bpb_totalSectors16_w(a1),a0
+	bsr	LE_2_BE_W
+	tst.w	d0
+	bne	.BPBfail
+	lea	bpb_totalSectors32_l(a1),a0
+	bsr	LE_2_BE_L
+	cmpi.l	#65535,d0
+	bls	.BPBfail
+	move.l	d0,d4			; d4 = total32
+	lea	bpb_sectorsPerFat32_l(a1),a0
+	bsr	LE_2_BE_L
+	tst.l	d0
+	beq	.BPBfail
+	move.l	d0,d2			; d2 = fatsz32
+	cmpa.w	#2,a5
+	bne.s	.f32_onefat
+	add.l	d2,d2
+	bcs	.BPBfail
+.f32_onefat:
+	moveq	#0,d0
+	move.w	d7,d0
+	add.l	d0,d2
+	bcs	.BPBfail
+	move.l	d4,d0
+	sub.l	d2,d0
+	bls	.BPBfail
+	move.l	d3,-(a7)
+	move.w	d3,d1
+	bsr	DivU32ByPowerOfTwo
+	move.l	(a7)+,d3
+	cmpi.l	#MAX_FAT16_CLUSTERS,d0
+	ble	.BPBfail
+
+	move.l	a3,d0
+	subi.l	#part_info,d0
+	lsr.l	#5,d0
+	lea	part_is_fat32,a0
+	move.b	#1,0(a0,d0.w)
+
+	movea.l	a4,a2
+	moveq	#bpb_size-1,d0
+.clr_f32_bpb:
+	clr.w	(a2)+
+	dbra	d0,.clr_f32_bpb
+	move.w	#512,(a4)		; recsiz = 512 for UpdatePunInfo
+	move.w	#1,16(a4)		; b_flags = B_16
 
 	lea	MsgF32,a0
-	bra	.fail
+	bra	.no_fmsg_chk
 
 .checkFAT16:
 	move.l	d0,d4			; d4 = numcl
@@ -1099,6 +1189,7 @@ CheckBPB:
 	move.w	d0,p_root_end_w(a3)
 	move.l	a6,p_data_off_l(a3)
 
+.no_fmsg_chk:
 	tst.b	boot_verbose
 	beq.s	.no_fmsg
 	bsr	PrintMsg
@@ -1288,6 +1379,7 @@ ACSI_Transfer:
 	btst	#10,d6			; Keep FLOCK locked only on status=0 for chained flush
 	bne.s	.done_locked
 .unlock_flock:
+	move.w	#$0080,(a3)		; Restore FDC status reg select before unlocking FLOCK
 	clr.w	FLOCK.w
 .done_locked:
 	movem.l	(a7)+,d3-d6/a2-a3
@@ -1745,6 +1837,86 @@ HookupXbiosVectors:
 	rts
 
 ;----------------------------------------
+; InstallFloppyDeselectVbl
+; Hooks FloppyDeselVbl into the first free slot in _vblqueue ($456).
+;----------------------------------------
+InstallFloppyDeselectVbl:
+	movem.l	d0/a0-a2,-(a7)
+	clr.b	floppy_sel_active
+	move.w	NVBLS.w,d0
+	cmpi.w	#2,d0
+	blo.s	.vbl_done		; Need >= 2 slots (slot 0 is reserved by VDI)
+	movea.l	VBLQUEUE.w,a0
+	addq.l	#4,a0			; Skip slot 0 (VDI overwrites ($456) on open_wk)
+	lea	FloppyDeselVbl(pc),a1
+	suba.l	a2,a2			; First empty slot
+	subq.w	#2,d0
+.scan:
+	cmpa.l	(a0),a1
+	beq.s	.vbl_done		; Already installed
+	tst.l	(a0)
+	bne.s	.next
+	cmpa.w	#0,a2
+	bne.s	.next
+	movea.l	a0,a2
+.next:
+	addq.l	#4,a0
+	dbra	d0,.scan
+	cmpa.w	#0,a2
+	beq.s	.vbl_done
+	move.l	a1,(a2)
+.vbl_done:
+	movem.l	(a7)+,d0/a0-a2
+	rts
+
+;----------------------------------------
+; FloppyDeselVbl
+; On TOS 1.00-1.62, flopvbl refuses to deselect Drive A/B while WD1772 MOTOR ON
+; (bit 7) stays set, which never clears without a disk (leaving PSG Port A
+; selecting Drive A and the floppy LED lit until A: is accessed). Runs after
+; slot 0 (flopvbl): if FLOCK==0 and Drive A or B remains selected continuously
+; for FLOPPY_DESEL_TICKS (2.5 s), deselects both drives via PSG Port A.
+;----------------------------------------
+FloppyDeselVbl:
+	tst.w	FLOCK.w
+	beq.s	.check_porta
+	clr.b	floppy_sel_active
+	rts
+
+.check_porta:
+	movem.l	d0-d1,-(a7)
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.b	#$0E,PSG_REG_SEL.w
+	move.b	PSG_REG_SEL.w,d0
+	move.b	d0,d1
+	andi.b	#$06,d1			; Bits 1..2: /DS0, /DS1 (0 = selected)
+	cmpi.b	#$06,d1
+	beq.s	.none_selected
+
+	tst.b	floppy_sel_active
+	bne.s	.check_timeout
+	move.b	#1,floppy_sel_active
+	move.l	HZ_200.w,d0
+	addi.l	#FLOPPY_DESEL_TICKS,d0
+	move.l	d0,floppy_desel_deadline
+	bra.s	.keep_waiting
+
+.check_timeout:
+	move.l	HZ_200.w,d1
+	sub.l	floppy_desel_deadline,d1
+	bmi.s	.keep_waiting
+	ori.b	#$07,d0			; SIDE0=1, /DS0=1, /DS1=1 (deselect floppies)
+	move.b	#$0E,PSG_REG_SEL.w
+	move.b	d0,PSG_REG_WR.w
+.none_selected:
+	clr.b	floppy_sel_active
+.keep_waiting:
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d0-d1
+	rts
+
+;----------------------------------------
 ; InstallTrap1Fix
 ; Hooks GEMDOS TRAP #1 ($84.w) on TOS 1.00/1.02 to mask bogus $FFFF
 ; upper-word sign-extension in Dfree ($36) DISKINFO results.
@@ -1823,8 +1995,16 @@ hdv_bpb:
 	dbra	d1,.next
 	bra.s	old_hdv_bpb
 .ok:
+	moveq	#MAX_MOUNTED_PARTS-1,d0
+	sub.w	d1,d0
+	lea	part_is_fat32,a0
+	tst.b	0(a0,d0.w)
+	bne.s	.bpb_fat32
 	clr.b	(a2)			; Acknowledge media change on Getbpb
 	move.l	a1,d0
+	rts
+.bpb_fat32:
+	moveq	#0,d0			; No native TOS BPB without FAT32.PRG
 	rts
 
 	even
@@ -1833,6 +2013,8 @@ hdv_bpb:
 old_hdv_rw_vec:
 	dc.l	0
 hdv_rw:
+	btst.b	#3,5(a7)		; rwflag bit 3 = AHDI 3.0+ physical mode
+	bne.s	.phys_rw
 	cmp.w	#0,14(a7)
 	beq.w	.pass_rw
 	cmp.w	#1,14(a7)
@@ -1849,6 +2031,28 @@ hdv_rw:
 	adda.w	#PART_INFO_SIZE,a2
 	dbra	d1,.next
 	bra.w	.pass_rw
+.phys_rw:
+	move.w	14(a7),d0		; dev_phys = 2 + acsi_id (2..9)
+	subq.w	#2,d0
+	cmpi.w	#7,d0
+	bhi.w	.pass_rw
+	btst	d0,acsi_owned_mask
+	beq.w	.pass_rw
+	tst.l	6(a7)
+	beq.w	.mediach_noop
+	tst.w	10(a7)
+	ble.w	.mediach_noop
+	move.b	acsi_target,-(a7)	; +2 bytes on stack: preserve active target
+	lsl.b	#5,d0
+	move.b	d0,acsi_target
+	move.l	6+2(a7),a0
+	move.w	10+2(a7),d1
+	moveq	#0,d0
+	move.w	12+2(a7),d0
+	cmpi.w	#-1,d0
+	bne.s	.rw_unscaled_exec
+	move.l	16+2(a7),d0
+	bra.s	.rw_unscaled_exec
 .DevOK:
 	moveq	#MAX_MOUNTED_PARTS-1,d0
 	sub.w	d1,d0			; d0.w = mounted slot index
@@ -1867,6 +2071,9 @@ hdv_rw:
 .chk_ok:
 	tst.w	10(a7)
 	ble.w	.mediach_noop
+	lea	part_is_fat32,a0
+	tst.b	0(a0,d0.w)
+	bne.s	.fat32_logical_err
 
 	lea	part_acsi_id,a0
 	move.b	acsi_target,-(a7)	; +2 bytes on stack: preserve active target
@@ -1883,6 +2090,7 @@ hdv_rw:
 	cmpi.w	#1,p_scale_w(a2)
 	bne.s	.scaled_rw
 	add.l	(a1),d0
+.rw_unscaled_exec:
 	btst.b	#0,5+2(a7)
 	bne.s	.write
 	bsr	SD_ReadData
@@ -1898,6 +2106,14 @@ hdv_rw:
 	beq.s	.done
 	moveq	#-10,d0			; EWRITF
 .done:
+	rts
+.fat32_logical_err:
+	btst.b	#0,5(a7)
+	bne.s	.fat32_wr_err
+	moveq	#-11,d0			; EREADF
+	rts
+.fat32_wr_err:
+	moveq	#-10,d0			; EWRITF
 	rts
 
 .scaled_rw:
@@ -2295,14 +2511,15 @@ MsgInit:
 	dc.b	$0D,$0A,$1B,$70
 	dc.b	"HDACSIST - Atari ST ACSI Driver"
 	dc.b	$0D,$0A,$1B,$71
-	dc.b	"MBR + FAT12/FAT16 TOS Driver",$0D,$0A
-	dc.b	"Driver v1.2 (ACSI DMA)",$0D,$0A
+	dc.b	"MBR + FAT12/16/32 TOS Driver",$0D,$0A
+	dc.b	"Driver v1.3.1 (ACSI DMA)",$0D,$0A
 	dc.b	"ACSI Init: ",0
 
 MsgAlreadyInstalled:	dc.b	"Driver already installed !",$0D,$0A,0
 MsgOK:	dc.b	"OK",$0D,$0A,0
 MsgErr:	dc.b	"Error",$0D,$0A,0
-MsgF32:	dc.b	"Error: Not "
+MsgF32:	dc.b	"FAT32",$0D,$0A,0
+MsgNotF16:	dc.b	"Error: Not "
 MsgF16:	dc.b	"FAT16",$0D,$0A,0
 MsgF12:	dc.b	"FAT12",$0D,$0A,0
 MsgHook:	dc.b	"Initializing...",$0D,$0A,0
@@ -2324,6 +2541,8 @@ next_ebr_lba:		ds.l	1
 sd_good_partition:	ds.b	MAX_MOUNTED_PARTS
 sd_mediach_flag:	ds.b	MAX_MOUNTED_PARTS
 part_acsi_id:		ds.b	MAX_MOUNTED_PARTS
+part_is_fat32:		ds.b	MAX_MOUNTED_PARTS
+acsi_owned_mask:	ds.b	1
 	even
 data:			ds.b	512
 	even
@@ -2345,7 +2564,9 @@ probe_saw_dev:		ds.b	1
 mount_saw_ready:	ds.b	1
 mount_first_tgt:	ds.b	1
 mount_boot_id:		ds.b	1
+floppy_sel_active:	ds.b	1
 	even
+floppy_desel_deadline:	ds.l	1
 max_log_scale:		ds.w	1
 part_info:		ds.b	(PART_INFO_SIZE*MAX_MOUNTED_PARTS)
 foldr_pool:		ds.b	FOLDR_POOL_BYTES
